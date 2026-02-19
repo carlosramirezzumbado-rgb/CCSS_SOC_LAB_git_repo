@@ -1,0 +1,87 @@
+﻿
+Docker-compose.yml
+version: "3.9"
+services:
+   #*************************************************
+   #Base de datos para el sistema de Salud (HIS)
+   #*************************************************
+   mysql_his:
+     image: mariadb:10.11
+     container_name: his_db
+     restart: unless-stopped
+     env_file:
+       - .env
+     volumes:
+       - his-db-data:/var/lib/mysql
+     networks:
+       - backend-net
+   #**************************************************
+   #Aplicacion de gestion medica (openemr)
+   #**************************************************
+   openemr:
+     image: openemr/openemr:7.0.2
+     container_name: openemr-app
+     restart: unless-stopped
+     ports:
+       - "8081:80"
+     env_file:
+       - .env
+     depends_on:
+       - mysql_his
+     volumes:
+       - openemr-data:/var/www/localhost/htdocs/htdocs/openemr/sites
+       - openemr-logs:/var/log/apache2
+     networks:
+       - frontend-net
+       - backend-net
+   #***************************************************
+   #Servidor de imagenes medicas(PACS - orthanc)
+   #***************************************************
+   orthanc:
+     image: jodogne/orthanc:latest
+     container_name: pacs-server
+     restart: unless-stopped
+     ports:
+       - "8042:8042"  #WEB
+       - "4242:4242"   # dicom
+     volumes:
+       - orthanc-data:/var/lib/orthanc/db
+     networks:
+       - frontend-net
+   #***************************************************
+   #base de dtos Administrativo / contable (con vulnerabilidad)
+   #/**************************************************
+   mysql_admin:
+     image: mysql:8.0
+     container_name: admin-db
+     restart: unless-stopped
+     env_file:
+       - .env
+     ports:
+       - "3306:3306"  #ataque intencional  desde WAN 
+     networks:
+       - admin-net
+#===================================================
+#Networks (Microsegmentacion)
+#===================================================
+networks:
+   frontend-net:
+     driver: bridge
+   backend-net:
+     driver: bridge
+   admin-net:
+     driver: bridge
+#===================================================
+# Volumenes (persistencia/ FIM)
+#===================================================
+volumes:
+  his-db-data:
+  openemr-data:
+  orthanc-data:
+  admin-db-data:
+  openemr-logs:
+root@ccsshospital:/home/ccss_admin/hospital-lab# 
+
+
+
+

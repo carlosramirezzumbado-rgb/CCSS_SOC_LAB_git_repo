@@ -1,0 +1,91 @@
+﻿ # /var/ossec/etc/rules/local_rules.xml 
+<!-- Local rules -->
+<!-- Modify it at your will. -->
+<!-- Copyright (C) 2015, Wazuh Inc. -->
+<!-- ====Autor:Carlos.G.Ramirez.Zumbado==================================================================== -->
+<group name="local_Hospital_soc,"> 
+<!-- ==========Alertas :Reconocimiento Perimetral==================== --> 
+  <rule id="100701" level="10">
+    <decoded_as>pfsense-filterlog</decoded_as>
+    <field name="pf_action">block</field>
+    <description>pfsense Trafico bloqueado por firewall</description>
+    <group>firewall_drop,pcis_dss_1.4</group>
+  </rule>
+
+  <rule id="100010" level="10">
+    <decoded_as>snort</decoded_as>
+    <regex type="pcre2">(?:ET SCAN|ICMP PING NMAP|Nmap Scripting Engine)</regex>
+    <description>Snort: Deteccion de Escaneo de red por IDS perimetral</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>reconnaisance,ids,pci_dss_11.4,</group>
+  </rule> 
+  
+  <rule id="100100" level="14" frequency="2" timeframe="300">      
+    <if_sid>100701</if_sid> 
+    <if_matched_sid>100010</if_matched_sid>
+    <same_source_ip/> 
+    <mitre>
+      <id>T1046</id> 
+    </mitre>
+    <description>kill chain: Reconocimiento detectado seguido de bloqueo perimetral</description>
+    <group>kill_chain,ids,pcis_dss_11.4,</group>
+  </rule> 
+
+
+<!-- ===========Alertas: Abuso de Servicio clinico====== --> 
+  <rule id="100110" level="6">
+    <decoded_as>openemr</decoded_as>
+    <match>event=patient-record-select</match>
+    <description>OpenEMR: Acceso a datos de pacientes (auditoría)</description>
+    <group>phi_access,hipaa,gdpr_art32</group>
+  </rule>
+
+  <rule id="100111" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100110</if_matched_sid>
+    <same_agent />
+    <description>OpenEMR: Posible enumeración masiva de pacientes por usuario</description>
+    <mitre>
+      <id>T1005</id>
+    </mitre>
+    <group>data_exfiltration,gdpr_breach</group>
+  </rule> 
+
+  <rule id="100310" level="14">
+    <if_sid>31103</if_sid>
+    <match>/index.php|/interface/|openemr</match>
+    <description>OpenEMR: SQLi detectado en activo clínico</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>sqli,openemr,hipaa,pci_dss_6.5</group>
+  </rule>
+
+  <rule id="100500" level="14"> 
+    <if_sid>100701</if_sid>
+    <field name="pf_action">block</field>
+    <srcip>192.168.10.0/24</srcip>
+    <dstip>192.168.30.0/24</dstip>
+    <description>Alerta Critica: intento de salto de red</description>
+    <mitre> 
+     <id>T1021</id> 
+     <id>T1071</id>
+    </mitre>
+    <group>lateral_movement,network_segmentation,iec_62443</group>
+  </rule>
+<!--==========Regals ENTRA ID(AD)=========================-->
+  <rule id="10110" level="8" overwrite="yes">
+    <decoded_as>json</decoded_as>
+    <field name="status.errorCode">50126</field>
+    <description>Entra ID: Failed sign-in (bad username/password) - 50126</description>
+    <group>entra_id,authentication_failed,azure_ad</group>
+  </rule>
+
+  <rule id="10120" level="9">
+    <decoded_as>json</decoded_as>
+    <field name="createdDateTime">T0[0-9]:|T1[0-3]:</field>
+    <description>Entra ID: Acceso fuera de horario laboral (UTC)</description>
+    <group>entra_id,after_hours,anomaly</group>
+  </rule>
+
